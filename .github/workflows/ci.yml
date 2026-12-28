@@ -1,0 +1,45 @@
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  # Every new version in the manifest becomes a release, once its tests pass.
+  release:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release if this version has none
+        run: |
+          version=$(node -p "require('./extension/manifest.json').version")
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released"
+            exit 0
+          fi
+          npm run package
+          awk -v v="$version" '$0 ~ "^## " {on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          gh release create "v$version" "dist/claude-reader-$version.zip" --target "$GITHUB_SHA" --title "Version $version" --notes-file notes.md

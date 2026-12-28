@@ -1,0 +1,11 @@
+{
+  "name": "claude-reader",
+  "private": true,
+  "description": "Development tools for the Chat Reader for Claude extension. The extension itself needs none of them.",
+  "scripts": {
+    "test": "node --test --test-concurrency=2 \"test/*.test.js\"",
+    "version:set": "node tools/set-version.js",
+    "package": "node tools/package.js"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}
