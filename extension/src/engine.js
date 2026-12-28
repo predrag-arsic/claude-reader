@@ -15,7 +15,8 @@
 
   const synth = () => globalThis.speechSynthesis;
 
-  CR.engine = {
+  // Only the voices the computer itself offers; the natural ones are added in voices().
+  const system = {
     voices() {
       const s = synth();
       if (!s) return Promise.resolve([]);
@@ -82,6 +83,25 @@
       if (s?.speaking || s?.pending) cancelledAt = Date.now();
       current = null;
       s?.cancel();
+    },
+  };
+
+  const natural = () => CR.natural; // absent when that file is not loaded
+
+  CR.engine = {
+    async voices() {
+      return [...(natural()?.voices() ?? []), ...await system.voices()];
+    },
+    speak(request, handlers) {
+      if (request.voice?.natural) natural().speak(request, handlers);
+      else system.speak(request, handlers);
+    },
+    prepare(request) {
+      if (request.voice?.natural) natural().prepare(request);
+    },
+    cancel() {
+      natural()?.cancel();
+      system.cancel();
     },
   };
 })((globalThis.ChatReader ??= {}));

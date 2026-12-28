@@ -8,11 +8,15 @@
   };
 
   const LOCAL_MAX = 600; // characters per utterance for a voice on this computer
+  const NATURAL_MAX = 250; // the natural voices hold about this much, and start sooner on less
+  const AHEAD = 4; // pieces made ready while one is spoken
   const ONLINE_MAX = 180; // and for a voice that sends the text elsewhere
   const PASSAGE_GAP = 250;
   const MESSAGE_GAP = 500;
   const DETECT_AT = 60; // letters before a passage gets its own language check
   const TRIES = 2;
+
+  const maxFor = (voice) => (voice.natural ? NATURAL_MAX : voice.localService ? LOCAL_MAX : ONLINE_MAX);
 
   const letters = (text) => (text.match(/\p{L}/gu) ?? []).length;
   // Our own words (names of speakers, table and code phrases, notes) say nothing about the chat's language.
@@ -48,6 +52,7 @@
       this.languages = new Set();
       this.chatLang = ''; // the language Chrome was last sure of in this chat
       this.voices = null;
+      this.fellBack = false; // the natural voice failed and another one took over
       this.pending = null; // resolves the utterance in progress
       this.last = null; // {turn, group} of the passage spoken last, for the gaps
       this.turnLangs = new WeakMap();
@@ -319,22 +324,29 @@
           }
         }
 
-        const max = picked.voice.localService ? LOCAL_MAX : ONLINE_MAX;
-        const [from, to] = this.#pieces(rendered.text, rendered.lang, max).find(([, end]) => cur.ci < end);
+        const [from, to] = this.#pieces(rendered.text, rendered.lang, maxFor(picked.voice)).find(([, end]) => cur.ci < end);
         const start = Math.max(cur.ci, from);
         // Where reading is now: the start of the piece being spoken, so moving sees the right place.
         cur.ci = start;
         this.lang = rendered.lang;
-        this.notice = picked.matches ? '' : 'no-match';
+        this.notice = !picked.matches ? 'no-match' : this.fellBack ? 'natural-failed' : '';
         this.sentence = { text: rendered.text, map: rendered.map, from, to };
         this.word = null;
         this.#emit();
 
-        const outcome = await this.#speakPiece(rendered, start, to, picked.voice, id);
+        const speaking = this.#speakPiece(rendered, start, to, picked.voice, id);
+        if (picked.voice.natural) this.#prepareAfter(turn, cur.si, to, id);
+        const outcome = await speaking;
         if (!live()) return;
-        if (outcome === 'blocked' || outcome === 'silent') {
+        if (outcome === 'natural-failed') {
+          // The natural voice is gone from the list now; the same sentence is read by the next best.
+          this.fellBack = true;
+          this.voices = null;
+          continue;
+        }
+        if (outcome === 'blocked' || outcome === 'silent' || outcome === 'taken') {
           this.state = 'paused';
-          this.notice = outcome;
+          this.notice = outcome === 'taken' ? '' : outcome; // another tab reads now; that speaks for itself
           this.#emit();
           return;
         }
@@ -370,7 +382,7 @@
         if (id !== this.run) return 'cancelled';
         if (result.ok) return 'done';
         if (result.error === 'not-allowed') return 'blocked';
-        if (result.error === 'silent') return 'silent';
+        if (['silent', 'taken', 'natural-failed'].includes(result.error)) return result.error;
       }
       return 'failed';
     }
@@ -380,6 +392,16 @@
       return new Promise((resolve) => {
         this.pending = resolve;
         this.engine.speak({ text: chunk, voice, rate: this.settings.rate, lang }, {
+          loading: () => {
+            if (id !== this.run) return;
+            this.notice = 'loading';
+            this.#emit();
+          },
+          start: () => {
+            if (id !== this.run || this.notice !== 'loading') return;
+            this.notice = '';
+            this.#emit();
+          },
           word: (index) => {
             if (id !== this.run) return;
             const at = from + index;
@@ -397,6 +419,29 @@
           },
         });
       });
+    }
+
+    // Natural voices need a moment per sentence, so the next few are made while this one is spoken.
+    async #prepareAfter(turn, si, ci, id) {
+      let left = AHEAD;
+      let at = this.transcript.turns.indexOf(turn);
+      for (let t = turn; t && left > 0; t = this.transcript.turns[++at], si = 0, ci = 0) {
+        // The last passage of a reply still being written can change.
+        const count = t.segments.length - (t.streaming ? 1 : 0);
+        for (; si < count && left > 0; si++, ci = 0) {
+          const rendered = await this.#render(t.segments[si], await this.#turnLang(t));
+          if (id !== this.run) return;
+          if (!rendered.text) continue;
+          const { voice } = CR.pickVoice(this.voices ?? [], rendered.lang, { chosen: this.settings.chosen, region: this.region });
+          if (!voice?.natural) return;
+          for (const [from, to] of this.#pieces(rendered.text, rendered.lang, maxFor(voice))) {
+            if (from < ci || left === 0) continue;
+            left--;
+            this.engine.prepare?.({ text: rendered.text.slice(from, to), voice, rate: this.settings.rate });
+          }
+        }
+        if (t.streaming) return;
+      }
     }
 
     #gapBefore(turn, segment) {

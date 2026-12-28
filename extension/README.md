@@ -11,6 +11,9 @@ At `chrome://extensions`, turn on **Developer mode** and leave it on, click **Lo
 - While reading, use the controls to pause, move between passages and messages, change speed, or stop.
 - Right-click a paragraph and choose **Read aloud from here**.
 
+## Voices
+English is read by **Heart**, a natural voice that comes with the extension; **Michael** is the other one. They run on your computer. The first sentence takes a few seconds while the voice loads. Other languages use the voices of your computer. Change voices under Settings.
+
 ## Shortcuts
 | Shortcut | Action |
 |---|---|
@@ -22,7 +25,7 @@ At `chrome://extensions`, turn on **Developer mode** and leave it on, click **Lo
 You can change these at `chrome://extensions/shortcuts`.
 
 ## Privacy
-Nothing is sent anywhere. The reader works on the page and uses the voices installed on your computer.
+Nothing is sent anywhere. The reader works on the page and uses the voices that come with it or are installed on your computer.
 An online voice sends the text to its provider. It is used only when you pick it under Settings, and the list says "online: text is sent to the voice provider".
 
 ## When nothing is read

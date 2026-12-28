@@ -27,6 +27,8 @@
     silent: 'The voice did not start. Press play to try again, or pick another voice under Settings.',
     empty: 'No messages found. Open a chat, or copy a page report so this can be fixed.',
     collecting: 'Collecting the conversation…',
+    loading: 'Getting the voice ready…',
+    'natural-failed': 'The natural voice could not start, so a voice of your computer is used.',
   };
 
   const languageName = (code) => {
@@ -319,7 +321,7 @@
         warn = true;
       } else if (NOTICE_TEXT[view.notice]) {
         text = NOTICE_TEXT[view.notice];
-        warn = view.notice !== 'collecting';
+        warn = view.notice !== 'collecting' && view.notice !== 'loading';
       }
       this.notice.textContent = text;
       this.notice.classList.toggle('warn', warn);

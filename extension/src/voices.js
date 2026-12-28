@@ -17,6 +17,7 @@
     (NOVELTY.test(voice.name) ? -100 : 0)
     + (ROBOTIC.test(voice.name) ? -50 : 0)
     + (/premium|natural|neural/i.test(voice.name) ? 40 : /enhanced|siri/i.test(voice.name) ? 30 : 0)
+    + (voice.natural ? 60 : 0) // the voices that come with the extension
     + (voice.default ? 15 : 0)
     + (region && voice.lang.replace('_', '-').toLowerCase() === region.toLowerCase() ? 10 : 0)
     + (voice.localService ? 0 : -20);

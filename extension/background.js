@@ -55,8 +55,24 @@ async function reloadIfUpdated() {
   }
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+// The natural voices run in a hidden page, because a service worker cannot play sound.
+let opening = null;
+async function openVoicePage() {
+  const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (open.length) return;
+  opening ??= chrome.offscreen.createDocument({
+    url: 'natural/offscreen.html',
+    reasons: ['WORKERS', 'AUDIO_PLAYBACK'],
+    justification: 'Makes and plays the natural voice on this computer.',
+  }).finally(() => { opening = null; });
+  await opening;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.type === 'check-update') reloadIfUpdated();
+  if (message?.type !== 'natural-voice') return undefined;
+  openVoicePage().then(() => reply({ ok: true }), () => reply({ ok: false }));
+  return true; // the answer comes later
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {

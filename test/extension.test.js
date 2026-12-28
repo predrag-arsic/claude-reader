@@ -20,7 +20,9 @@ function copyExtension() {
   fs.copyFileSync(path.join(__dirname, 'fake-speech.js'), path.join(dir, 'fake-speech.js'));
   const manifestPath = path.join(dir, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  manifest.content_scripts[0].js.unshift('fake-speech.js');
+  // These tests use the simulated system voices; the natural ones have tests of their own.
+  const scripts = manifest.content_scripts[0].js.filter((file) => file !== 'src/natural.js');
+  manifest.content_scripts[0].js = ['fake-speech.js', ...scripts];
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   return dir;
 }

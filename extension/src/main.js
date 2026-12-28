@@ -255,7 +255,9 @@
       case 'stop': return stop();
       case 'setting': return setSetting(value.name, value.value);
       case 'voice': return setVoice(value);
-      case 'open': return checkForUpdate();
+      case 'open':
+        checkForUpdate();
+        return warmUp();
       case 'copy-report': return copyReport();
       case 'position': return storage.set({ position: value });
       default: return undefined;
@@ -319,6 +321,12 @@
     } catch {
       // An outdated copy: the newer one has already taken over.
     }
+  }
+
+  // The natural voice takes a few seconds to load; opening the player is a sign it is wanted soon.
+  function warmUp() {
+    const { voice } = CR.pickVoice(voices, 'en', { chosen: player.settings.chosen, region: navigator.language });
+    if (voice) CR.engine.prepare({ text: CR.phrases('en').speaker.user, voice, rate: player.settings.rate });
   }
 
   const version = () => {

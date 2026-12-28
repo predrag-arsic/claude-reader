@@ -1,6 +1,6 @@
 # Working on Chat Reader for Claude
 
-Chrome extension, Manifest V3, plain JavaScript. `extension/` is loaded by Chrome as it is: no build step, no dependencies, no network requests. Intent and spec: `docs/1-intent.md`, `docs/2-spec.md`.
+Chrome extension, Manifest V3, plain JavaScript. `extension/` is loaded by Chrome as it is: no build step, no package dependencies, no network requests. Intent and spec: `docs/1-intent.md`, `docs/2-spec.md`.
 
 ## Fixing a reported problem
 1. Get the version and, for page problems, the page report. Claude's markup changes often: if messages are not found, compare the report with the selectors in `extension/src/page.js`, and copy the new structure into `test/claude-page.js`.
@@ -18,6 +18,7 @@ Chrome extension, Manifest V3, plain JavaScript. `extension/` is loaded by Chrom
 | `transcript.js` | keeps the whole chat in order while Claude removes rows |
 | `speech-text.js`, `math.js`, `code-block.js`, `phrases.js` | wording |
 | `voices.js`, `engine.js`, `player.js` | voice choice, browser speech, reading order |
+| `natural.js`, `../natural/` | the natural voices: hidden page (`offscreen.js`), model (`worker.js`), sounds and word timing (`pronounce.js`); parts by others in `LICENSES.md` |
 | `panel.js`, `highlight.js`, `main.js` | player, marking, wiring |
 
 ## Rules
